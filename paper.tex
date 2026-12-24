@@ -1,0 +1,137 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\title{Redshift Market Flatness\\
+\large An Integer Potential Criterion Formalized in Lean 4}
+\author{Vladimir Kulanov}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study an integer-valued edge model on a triangle in which each edge has two additive contributions. The direct edge and the two-edge path have equal total offsets if and only if all three edge totals are differences of integer vertex potentials. The forward implication constructs a potential with initial value zero. The reverse implication uses associativity and left cancellation. We describe the Lean~4 formalization of this equivalence, derive the set of all potential assignments, and give commands for building and checking the supplied proof.
+\end{abstract}
+
+\section{Introduction \& Motivation}
+
+Suppose a transfer from $A$ to $C$ can be made directly or through an intermediate vertex $B$. Each edge carries two integer contributions, $g$ and $m$. The local consistency question is whether the direct transfer and the transfer through $B$ give the same total offset. The potential question is whether a single assignment of integer values to the three vertices realizes every edge total as the change from its source to its destination.
+
+We use \emph{flatness} to mean equality of the two path totals. The terms \emph{redshift} and \emph{market} label the contributions and the model. The formal statement treats the six contributions as arbitrary integers. Its mathematical content is a discrete exactness criterion on a filled triangle, in the sense of simplicial cochains \cite{hatcher2002}.
+
+\section{Mathematical Model \& Definitions}
+
+Let the vertices be $A$, $B$, and $C$, with directed edges $AB$, $BC$, and $AC$. For each edge $XY$, let $g_{XY},m_{XY}\in\mathbb Z$ and define its total offset by
+$$
+s_{XY}=g_{XY}+m_{XY}.
+$$
+The path $A\to B\to C$ has total offset $s_{AB}+s_{BC}$, and the direct path has total offset $s_{AC}$. Define the flatness defect by
+$$
+\Delta=s_{AB}+s_{BC}-s_{AC}.
+$$
+The model is flat precisely when $\Delta=0$.
+
+An integer potential is a triple $(p_A,p_B,p_C)\in\mathbb Z^3$. It realizes the offsets when
+$$
+p_A+s_{AB}=p_B,\qquad
+p_B+s_{BC}=p_C,\qquad
+p_A+s_{AC}=p_C.
+$$
+Equivalently, $s_{XY}=p_Y-p_X$ on each directed edge. For the oriented face $[A,B,C]$, the boundary is $[B,C]-[A,C]+[A,B]$. Thus the coboundary of the edge cochain $s$ evaluates to $\Delta$ on the face, and the realization equations say that $s$ is the coboundary of the vertex cochain $p$.
+
+\section{Main Theorem \& Proof Sketch}
+
+\begin{theorem}[Redshift Market Flatness]\label{thm:flatness}
+For every choice of $g_{AB},m_{AB},g_{BC},m_{BC},g_{AC},m_{AC}\in\mathbb Z$, the equality $s_{AB}+s_{BC}=s_{AC}$ holds if and only if there exist $p_A,p_B,p_C\in\mathbb Z$ satisfying all three realization equations.
+\end{theorem}
+
+\begin{proof}
+Assume $s_{AB}+s_{BC}=s_{AC}$. Set $p_A=0$, $p_B=s_{AB}$, and $p_C=s_{AC}$. The first and third equations follow from the additive identity. The second follows from $p_B+s_{BC}=s_{AB}+s_{BC}=s_{AC}=p_C$.
+
+Conversely, suppose the three realization equations hold. By associativity and substitution,
+$$
+p_A+(s_{AB}+s_{BC})
+=(p_A+s_{AB})+s_{BC}
+=p_B+s_{BC}
+=p_C
+=p_A+s_{AC}.
+$$
+Cancelling the common left summand $p_A$ yields $s_{AB}+s_{BC}=s_{AC}$.
+\end{proof}
+
+\begin{corollary}[All realizing potentials]\label{cor:potentials}
+If the offsets are flat, the realizing potentials are exactly
+$$
+(p_A,p_B,p_C)=(t,t+s_{AB},t+s_{AC}),\qquad t\in\mathbb Z.
+$$
+In particular, the potential with $p_A=0$ is unique.
+\end{corollary}
+
+\begin{proof}
+Set $t=p_A$. The first and third realization equations determine $p_B$ and $p_C$. For each $t\in\mathbb Z$, the second equation follows from $(t+s_{AB})+s_{BC}=t+(s_{AB}+s_{BC})=t+s_{AC}$. The first coordinate uniquely determines $t$.
+\end{proof}
+
+\section{Formalization Architecture in Lean 4}
+
+The supplied file \texttt{Proof.lean} defines \verb|gravityMarketFlatnessChallenge| as a \texttt{Prop}. It universally quantifies the six contributions over Lean's \texttt{Int} type and states a biconditional between the additive equality and the existence of three integer potentials. The realization equations are expressed as nested conjunctions. The notation $s_{XY}$ abbreviates the expression $g_{XY}+m_{XY}$ in this paper. The Lean statement writes each sum directly.
+
+The theorem \verb|redshift_market_flatness| proves the proposition. After \texttt{intro} introduces the six parameters, \texttt{constructor} separates the implications. The forward branch uses \texttt{refine} to supply the witnesses $0$, $s_{AB}$, and $s_{AC}$. Two calls to \texttt{simp} discharge the additive identity goals, and \verb|exact h| supplies the flatness equality for the middle edge.
+
+The reverse branch uses \texttt{rintro} to unpack the three witnesses and their equations. A \texttt{calc} block applies \verb|Int.add_assoc| in the reverse direction, rewrites with the equation for $AB$, uses the equation for $BC$, and then uses the symmetric form of the equation for $AC$. The final term \verb|Int.add_left_cancel h| cancels $p_A$. Lean elaborates the tactic script into a proof term for kernel checking \cite{demoura2021}. Corollary~\ref{cor:potentials} is a mathematical consequence presented here. The supplied Lean declaration formalizes Theorem~\ref{thm:flatness}.
+
+\section{Examples \& Limitations}
+
+\paragraph{Flat totals.}
+Take
+$$
+(g_{AB},m_{AB})=(3,-1),\qquad
+(g_{BC},m_{BC})=(-4,3),\qquad
+(g_{AC},m_{AC})=(0,1).
+$$
+The totals are $(s_{AB},s_{BC},s_{AC})=(2,-1,1)$, so $\Delta=0$. The normalized realizing potential is $(0,2,1)$. The separate path defects for $g$ and $m$ are $-1$ and $1$, respectively. Their cancellation shows that flatness of the totals can hold even when each contribution has a nonzero defect.
+
+\paragraph{Nonflat totals.}
+Change only $m_{AC}$ from $1$ to $2$. Then $\Delta=-1$. The first two realization equations force $p_C=p_A+1$, while the direct edge requires $p_C=p_A+2$. Hence no realizing potential exists.
+
+\paragraph{Scope.}
+The Lean statement concerns one directed triangle with exact integer addition. Larger networks require consistency conditions for their own edge structure. In particular, a collection of local triangle identities can leave other cycles unconstrained. Physical interpretations of $g$ and economic interpretations of $m$ require assumptions beyond the given integer relations.
+
+\section{Verification \& Reproducibility}
+
+Place \texttt{Proof.lean} in a Lean~4 Lake package where \texttt{Proof} is included among the modules compiled by the default build. Record the selected toolchain in the package's \texttt{lean-toolchain} file. From the package root, run
+\begin{verbatim}
+lake build
+lake env lean Proof.lean
+\end{verbatim}
+The second command checks the file directly. It also guards against a successful default build whose targets omit the module.
+
+The supplied proof contains zero \verb|sorry| placeholders. To audit the elaborated theorem, append the following command after its declaration and run the direct check again.
+\begin{verbatim}
+#print axioms redshift_market_flatness
+\end{verbatim}
+The reported dependencies should exclude \verb|sorryAx|, which Lean uses to admit unfinished proofs. The source-level count concerns the supplied excerpt. No toolchain version, build log, or axiom-audit output accompanies that excerpt, so these commands specify the verification procedure.
+
+\begin{thebibliography}{9}
+
+\bibitem{hatcher2002}
+Allen Hatcher.
+\newblock \emph{Algebraic Topology}.
+\newblock Cambridge University Press, 2002.
+\newblock Section~3.1, Cohomology Groups.
+
+\bibitem{demoura2021}
+Leonardo de Moura and Sebastian Ullrich.
+\newblock The Lean 4 Theorem Prover and Programming Language.
+\newblock In \emph{Automated Deduction -- CADE 28},
+Lecture Notes in Computer Science, vol.~12699, pp.~625--635.
+Springer, 2021.
+\newblock DOI \texttt{10.1007/978-3-030-79876-5\_37}.
+
+\end{thebibliography}
+
+\end{document}
